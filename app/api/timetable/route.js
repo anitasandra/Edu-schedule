@@ -1,9 +1,10 @@
 import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import pool from '@/lib/db';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -84,7 +85,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -149,16 +150,12 @@ export async function POST(request) {
         [unitId, lecturerId, roomId, courseId, semester, academicYear, dayOfWeek, startTime, endTime]
       );
 
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'CREATE', 'timetable', result.insertId, `Created timetable entry for ${dayOfWeek} ${startTime}-${endTime}`]
-      );
-
       await connection.commit();
       
       return Response.json({ 
+        success: true,
         message: 'Timetable entry created successfully', 
-        timetableId: result.insertId 
+        id: result.insertId 
       }, { status: 201 });
 
     } catch (error) {

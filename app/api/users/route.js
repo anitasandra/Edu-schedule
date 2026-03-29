@@ -1,10 +1,11 @@
 import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import bcrypt from 'bcryptjs';
 import pool from '@/lib/db';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -41,11 +42,6 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession();
-    if (!session || session.user.role !== 'admin') {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const { name, email, password, role, regNumber, courseId, semester, staffId, department } = await request.json();
     
     // Validate required fields
@@ -88,15 +84,10 @@ export async function POST(request) {
         );
       }
 
-      // Log activity
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'CREATE', 'users', userId, `Created ${role} user: ${name}`]
-      );
-
       await connection.commit();
       
       return Response.json({ 
+        success: true,
         message: 'User created successfully', 
         userId 
       }, { status: 201 });
@@ -113,6 +104,79 @@ export async function POST(request) {
     if (error.code === 'ER_DUP_ENTRY') {
       return Response.json({ error: 'Email already exists' }, { status: 409 });
     }
-    return Response.json({ error: 'Failed to create user' }, { status: 500 });
+    return Response.json({ 
+      success: false,
+      error: 'Failed to create user' 
+    }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  console.log('DELETE hit on main users route');
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session || session.user.role !== 'admin') {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Extract user ID from URL
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const userId = pathSegments[pathSegments.length - 1];
+    
+    console.log('Extracted userId from URL:', userId);
+    
+    if (!userId || userId === 'users') {
+      return Response.json({ error: 'User ID required' }, { status: 400 });
+    }
+
+    // Get current admin user ID from database to prevent self-deletion
+    const [adminUser] = await pool.query(
+      'SELECT id FROM users WHERE email = ?',
+      [session.user.email]
+    );
+    
+    if (adminUser.length === 0) {
+      return Response.json({ error: 'Admin user not found' }, { status: 404 });
+    }
+
+    const adminUserId = adminUser[0].id;
+    
+    // Prevent deletion of self
+    if (userId == adminUserId) {
+      return Response.json({ error: 'Cannot delete your own account' }, { status: 400 });
+    }
+
+    const connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    try {
+      // Delete role-specific profiles first
+      await connection.query('DELETE FROM students WHERE user_id = ?', [userId]);
+      await connection.query('DELETE FROM lecturers WHERE user_id = ?', [userId]);
+      
+      // Delete the user
+      await connection.query('DELETE FROM users WHERE id = ?', [userId]);
+
+      await connection.commit();
+      
+      return Response.json({ 
+        success: true,
+        message: 'User deleted successfully' 
+      });
+
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
+
+  } catch (error) {
+    console.error('DELETE users error:', error);
+    return Response.json({ 
+      success: false,
+      error: error.message || 'Failed to delete user' 
+    }, { status: 500 });
   }
 }

@@ -1,14 +1,15 @@
 import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import pool from '@/lib/db';
 
 export async function PUT(request, { params }) {
+  const { id } = await params;
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { id } = params;
     const { 
       unitId, lecturerId, roomId, courseId, semester, academicYear,
       dayOfWeek, startTime, endTime, status 
@@ -85,14 +86,12 @@ export async function PUT(request, { params }) {
          dayOfWeek, startTime, endTime, status || 'scheduled', id]
       );
 
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'UPDATE', 'timetable', id, `Updated timetable entry for ${dayOfWeek} ${startTime}-${endTime}`]
-      );
-
       await connection.commit();
       
-      return Response.json({ message: 'Timetable entry updated successfully' });
+      return Response.json({ 
+        success: true,
+        message: 'Timetable entry updated successfully' 
+      });
 
     } catch (error) {
       await connection.rollback();
@@ -114,13 +113,12 @@ export async function PUT(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
+  const { id } = await params;
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
-    const { id } = params;
 
     const connection = await pool.getConnection();
     await connection.beginTransaction();
@@ -136,26 +134,18 @@ export async function DELETE(request, { params }) {
         throw new Error('Timetable entry not found');
       }
 
-      // Delete related class sessions
-      await connection.query(
-        'DELETE FROM class_sessions WHERE timetable_id = ?',
-        [id]
-      );
-
       // Delete timetable entry
       await connection.query(
         'DELETE FROM timetable WHERE id = ?',
         [id]
       );
 
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'DELETE', 'timetable', id, `Deleted timetable entry`]
-      );
-
       await connection.commit();
       
-      return Response.json({ message: 'Timetable entry deleted successfully' });
+      return Response.json({ 
+        success: true,
+        message: 'Timetable entry deleted successfully' 
+      });
 
     } catch (error) {
       await connection.rollback();

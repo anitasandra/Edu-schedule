@@ -16,15 +16,30 @@ export default function StudentDashboard() {
     try {
       // Fetch timetable
       const timetableResponse = await fetch('/api/student/timetable');
-      const timetableData = await timetableResponse.json();
-      setTimetable(timetableData);
+      if (timetableResponse.ok) {
+        const timetableData = await timetableResponse.json();
+        // Ensure timetable is always an array
+        setTimetable(Array.isArray(timetableData) ? timetableData : []);
+      } else {
+        // Handle API errors by setting empty array
+        setTimetable([]);
+        console.error('Timetable API error:', timetableResponse.status);
+      }
 
       // Fetch notifications
       const notificationsResponse = await fetch('/api/notifications');
-      const notificationsData = await notificationsResponse.json();
-      setNotifications(notificationsData.slice(0, 5)); // Show latest 5
+      if (notificationsResponse.ok) {
+        const notificationsData = await notificationsResponse.json();
+        setNotifications(Array.isArray(notificationsData) ? notificationsData.slice(0, 5) : []);
+      } else {
+        setNotifications([]);
+        console.error('Notifications API error:', notificationsResponse.status);
+      }
     } catch (error) {
       console.error('Failed to fetch student data:', error);
+      // Ensure arrays are set even on error
+      setTimetable([]);
+      setNotifications([]);
     } finally {
       setLoading(false);
     }
@@ -49,10 +64,12 @@ export default function StudentDashboard() {
   };
 
   const groupTimetableByDay = (timetable) => {
+    // Ensure timetable is an array
+    const safeTimetable = Array.isArray(timetable) ? timetable : [];
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     return days.map(day => ({
       day,
-      classes: timetable.filter(item => item.day_of_week === day)
+      classes: safeTimetable.filter(item => item.day_of_week === day)
     }));
   };
 

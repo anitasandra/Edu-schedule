@@ -60,24 +60,12 @@ export default function Home() {
             Sign In
           </Link>
           
-          <button
-            onClick={() => alert('Registration feature coming soon! Please contact your administrator for account creation.')}
+          <Link
+            href="/register"
             className="inline-flex items-center px-8 py-4 border border-gray-300 text-lg font-medium rounded-full text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors shadow-md"
           >
             Register
-          </button>
-        </div>
-
-        {/* Additional Info */}
-        <div className="mt-12 text-gray-500">
-          <p className="mb-2">
-            <strong>Demo Accounts:</strong>
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center text-sm">
-            <span>Admin: admin@eduschedule.edu / admin123</span>
-            <span>Lecturer: john.smith@eduschedule.edu / lecturer123</span>
-            <span>Student: student1@eduschedule.edu / student123</span>
-          </div>
+          </Link>
         </div>
       </div>
     </div>

@@ -10,7 +10,10 @@ export default function AdminDashboard() {
     totalRooms: 0,
     totalUnits: 0,
     classesToday: 0,
-    cancellationsThisWeek: 0
+    cancellationsThisWeek: 0,
+    totalStudents: 0,
+    totalLecturers: 0,
+    activeTimetableEntries: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -20,11 +23,31 @@ export default function AdminDashboard() {
 
   const fetchDashboardStats = async () => {
     try {
+      console.log('Fetching dashboard stats...');
+      console.log('Current session:', session);
+      
       const response = await fetch('/api/admin/dashboard');
+      console.log('Response status:', response.status);
+      
       const data = await response.json();
-      setStats(data);
+      console.log('Response data:', data);
+      
+      if (response.ok) {
+        setStats(data);
+      } else {
+        console.error('Failed to fetch dashboard stats:', data.error);
+        // Show user-friendly error message
+        if (data.error === 'No session found') {
+          alert('Please log in again to access the dashboard');
+        } else if (data.error === 'Unauthorized - Admin access required') {
+          alert('You need admin privileges to access this dashboard');
+        } else {
+          alert('Failed to load dashboard data: ' + data.error);
+        }
+      }
     } catch (error) {
       console.error('Failed to fetch dashboard stats:', error);
+      alert('Network error while loading dashboard data');
     } finally {
       setLoading(false);
     }
@@ -45,7 +68,7 @@ export default function AdminDashboard() {
         <p className="mt-2 text-gray-600">Welcome back, {session?.user?.name}</p>
       </div>
 
-      {/* Stats Grid */}
+      {/* Stats Grid - Enhanced with more stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div className="bg-white overflow-hidden shadow rounded-lg">
           <div className="p-5">
@@ -99,7 +122,7 @@ export default function AdminDashboard() {
               </div>
               <div className="ml-5 w-0 flex-1">
                 <dl>
-                  <dt className="text-sm font-medium text-gray-500 truncate">Total Rooms</dt>
+                  <dt className="text-sm font-medium text-gray-500 truncate">Active Rooms</dt>
                   <dd className="text-lg font-medium text-gray-900">{stats.totalRooms}</dd>
                 </dl>
               </div>
@@ -166,6 +189,67 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+
+        {/* Additional Stats */}
+        <div className="bg-white overflow-hidden shadow rounded-lg">
+          <div className="p-5">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-8 h-8 bg-teal-500 rounded-md flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                </div>
+              </div>
+              <div className="ml-5 w-0 flex-1">
+                <dl>
+                  <dt className="text-sm font-medium text-gray-500 truncate">Total Students</dt>
+                  <dd className="text-lg font-medium text-gray-900">{stats.totalStudents}</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white overflow-hidden shadow rounded-lg">
+          <div className="p-5">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-8 h-8 bg-orange-500 rounded-md flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+              </div>
+              <div className="ml-5 w-0 flex-1">
+                <dl>
+                  <dt className="text-sm font-medium text-gray-500 truncate">Total Lecturers</dt>
+                  <dd className="text-lg font-medium text-gray-900">{stats.totalLecturers}</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white overflow-hidden shadow rounded-lg">
+          <div className="p-5">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-8 h-8 bg-pink-500 rounded-md flex items-center justify-center">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+              </div>
+              <div className="ml-5 w-0 flex-1">
+                <dl>
+                  <dt className="text-sm font-medium text-gray-500 truncate">Active Schedule Entries</dt>
+                  <dd className="text-lg font-medium text-gray-900">{stats.activeTimetableEntries}</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Quick Actions */}
@@ -191,6 +275,57 @@ export default function AdminDashboard() {
             >
               View Reports
             </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Additional Info Section */}
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white shadow rounded-lg p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">System Overview</h3>
+          <div className="space-y-3">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">User Distribution</span>
+              <span className="text-sm font-medium text-gray-900">
+                {stats.totalStudents} Students, {stats.totalLecturers} Lecturers
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Average Units per Course</span>
+              <span className="text-sm font-medium text-gray-900">
+                {stats.totalCourses > 0 ? (stats.totalUnits / stats.totalCourses).toFixed(1) : 0}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-500">Schedule Utilization</span>
+              <span className="text-sm font-medium text-gray-900">
+                {stats.activeTimetableEntries} Active Entries
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white shadow rounded-lg p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
+          <div className="space-y-3">
+            <div className="flex items-center">
+              <div className="w-2 h-2 bg-green-500 rounded-full mr-3"></div>
+              <span className="text-sm text-gray-600">
+                {stats.classesToday} classes scheduled for today
+              </span>
+            </div>
+            <div className="flex items-center">
+              <div className="w-2 h-2 bg-red-500 rounded-full mr-3"></div>
+              <span className="text-sm text-gray-600">
+                {stats.cancellationsThisWeek} cancellations this week
+              </span>
+            </div>
+            <div className="flex items-center">
+              <div className="w-2 h-2 bg-blue-500 rounded-full mr-3"></div>
+              <span className="text-sm text-gray-600">
+                {stats.totalRooms} rooms available for scheduling
+              </span>
+            </div>
           </div>
         </div>
       </div>

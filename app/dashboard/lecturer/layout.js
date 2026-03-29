@@ -1,8 +1,31 @@
 'use client';
-import { signOut } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
+import { useState } from 'react';
 
 export default function LecturerLayout({ children }) {
+  const { data: session } = useSession();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    
+    setIsSigningOut(true);
+    try {
+      await signOut({ 
+        callbackUrl: '/',
+        redirect: true
+      });
+    } catch (error) {
+      console.error('Sign out error:', error);
+      // Fallback: clear local storage and redirect
+      localStorage.clear();
+      window.location.href = '/';
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Navigation */}
@@ -18,28 +41,29 @@ export default function LecturerLayout({ children }) {
                   href="/dashboard/lecturer"
                   className="border-indigo-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
-                  My Schedule
+                  Dashboard
                 </Link>
                 <Link
-                  href="/dashboard/lecturer/units"
+                  href="/dashboard/lecturer/timetable"
                   className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
                 >
-                  My Units
-                </Link>
-                <Link
-                  href="/dashboard/lecturer/sessions"
-                  className="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium"
-                >
-                  Class Sessions
+                  My Timetable
                 </Link>
               </div>
             </div>
-            <div className="flex items-center">
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-gray-600">Welcome,</span>
+                <span className="text-sm font-medium text-gray-900">
+                  {session?.user?.name || 'Lecturer'}
+                </span>
+              </div>
               <button
-                onClick={() => signOut()}
-                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md text-sm font-medium"
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+                className="bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
               >
-                Sign Out
+                {isSigningOut ? 'Signing Out...' : 'Sign Out'}
               </button>
             </div>
           </div>

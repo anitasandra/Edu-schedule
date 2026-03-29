@@ -1,9 +1,10 @@
 import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import pool from '@/lib/db';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -47,44 +48,27 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { name, code, courseId, semester, creditHours } = await request.json();
     
-    if (!name || !code || !courseId || !semester) {
+    if (!name || !code || !courseId || !semester || !creditHours) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const connection = await pool.getConnection();
-    await connection.beginTransaction();
+    const [result] = await pool.query(
+      'INSERT INTO units (name, code, course_id, semester, credit_hours) VALUES (?, ?, ?, ?, ?)',
+      [name, code, courseId, semester, creditHours]
+    );
 
-    try {
-      const [result] = await connection.query(
-        'INSERT INTO units (name, code, course_id, semester, credit_hours) VALUES (?, ?, ?, ?, ?)',
-        [name, code, courseId, semester, creditHours || 3]
-      );
-
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'CREATE', 'units', result.insertId, `Created unit: ${name}`]
-      );
-
-      await connection.commit();
-      
-      return Response.json({ 
-        message: 'Unit created successfully', 
-        unitId: result.insertId 
-      }, { status: 201 });
-
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+    return Response.json({ 
+      success: true,
+      message: 'Unit created successfully', 
+      id: result.insertId 
+    }, { status: 201 });
 
   } catch (error) {
     console.error('POST units error:', error);

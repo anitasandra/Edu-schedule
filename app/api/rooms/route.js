@@ -1,15 +1,16 @@
 import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import pool from '@/lib/db';
 
 export async function GET(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const [rooms] = await pool.query(
-      'SELECT * FROM rooms WHERE is_active = true ORDER BY building, name'
+      'SELECT * FROM rooms ORDER BY building, name'
     );
     
     return Response.json(rooms);
@@ -21,44 +22,27 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user.role !== 'admin') {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { name, building, capacity, roomType } = await request.json();
+    const { name, building, capacity, roomType, isActive } = await request.json();
     
-    if (!name || !capacity) {
-      return Response.json({ error: 'Name and capacity are required' }, { status: 400 });
+    if (!name || !building || !capacity || !roomType) {
+      return Response.json({ error: 'Name, building, capacity, and room type are required' }, { status: 400 });
     }
 
-    const connection = await pool.getConnection();
-    await connection.beginTransaction();
+    const [result] = await pool.query(
+      'INSERT INTO rooms (name, building, capacity, room_type, is_active) VALUES (?, ?, ?, ?, ?)',
+      [name, building, capacity, roomType, isActive !== false ? 1 : 0]
+    );
 
-    try {
-      const [result] = await connection.query(
-        'INSERT INTO rooms (name, building, capacity, room_type) VALUES (?, ?, ?, ?)',
-        [name, building || null, capacity, roomType || 'lecture_hall']
-      );
-
-      await connection.query(
-        'INSERT INTO activity_logs (user_id, action, target_table, target_id, details) VALUES (?, ?, ?, ?, ?)',
-        [session.user.userId, 'CREATE', 'rooms', result.insertId, `Created room: ${name}`]
-      );
-
-      await connection.commit();
-      
-      return Response.json({ 
-        message: 'Room created successfully', 
-        roomId: result.insertId 
-      }, { status: 201 });
-
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+    return Response.json({ 
+      success: true,
+      message: 'Room created successfully', 
+      id: result.insertId 
+    }, { status: 201 });
 
   } catch (error) {
     console.error('POST rooms error:', error);
